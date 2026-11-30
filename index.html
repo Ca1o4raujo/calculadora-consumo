@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Calculadora de Consumo em Casa</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: uma coluna estreita, pensada para celular; dois blocos de entrada (energia, água) e um painel de resultado fixo no fim. */
+:root {
+  --bg: #F4F7F6;
+  --surface: #FFFFFF;
+  --line: #D9E2DF;
+  --fg: #14211D;
+  --muted: #55665F;
+  --energy: #C76A00;
+  --water: #1F6FB2;
+  --accent: #0F7A5C;
+  --accent-soft: #E3F2EC;
+  --font-display: 'Space Grotesk', 'Segoe UI', Arial, sans-serif;
+  --font-body: 'Inter', 'Segoe UI', Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0F1715; --surface: #17221F; --line: #2A3A35; --fg: #E6EFEC; --muted: #9DB0A9;
+  --energy: #F0A04B; --water: #6BB0EA; --accent: #4CC79F; --accent-soft: #1C3029; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0F1715; --surface: #17221F; --line: #2A3A35; --fg: #E6EFEC; --muted: #9DB0A9;
+  --energy: #F0A04B; --water: #6BB0EA; --accent: #4CC79F; --accent-soft: #1C3029; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: 720px; margin: 0 auto; padding-block: 24px 48px; display: flex; flex-direction: column; gap: 20px; }
+h1, h2 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(26px, 6vw, 36px); line-height: 1.1; }
+h2 { font-size: 20px; display: flex; align-items: center; gap: 8px; }
+.lead { color: var(--muted); margin: 6px 0 0; max-width: 60ch; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.tag { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.tag.energy { color: var(--energy); } .tag.water { color: var(--water); }
+.row { display: grid; grid-template-columns: 1fr 72px 84px; gap: 8px; align-items: center; }
+.row.head { font-size: 12px; color: var(--muted); font-weight: 600; }
+.row label { min-width: 0; }
+.row .w { display: block; font-size: 12px; color: var(--muted); }
+input[type=number] { width: 100%; font: inherit; font-variant-numeric: tabular-nums; padding: 8px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); }
+input[type=number]:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field span { font-size: 13px; color: var(--muted); }
+.note { font-size: 12px; color: var(--muted); margin: 0; }
+.results { border-color: var(--accent); }
+.big { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.stat { background: var(--bg); border-radius: 10px; padding: 12px; }
+.stat .k { font-size: 12px; color: var(--muted); }
+.stat .v { font-family: var(--font-display); font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stat .s { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.stat.energy .v { color: var(--energy); } .stat.water .v { color: var(--water); }
+.top { margin: 0; padding-left: 18px; }
+.top li { font-variant-numeric: tabular-nums; }
+.save { background: var(--accent-soft); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+.save strong { color: var(--accent); }
+.save ul { margin: 0; padding-left: 18px; }
+.total { font-family: var(--font-display); font-size: 20px; }
+.cta { display: inline-block; text-align: center; background: var(--accent); color: #FFFFFF; text-decoration: none; font-weight: 700; padding: 12px 16px; border-radius: 10px; }
+footer { font-size: 12px; color: var(--muted); }
+@media (max-width: 420px) { .row { grid-template-columns: 1fr 64px 72px; } .big, .grid2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <h1>Quanto sua casa gasta de luz e água?</h1>
+    <p class="lead">Preencha com o que você usa no dia a dia. Os valores já vêm com um exemplo; troque pelos da sua casa e veja na hora o consumo do mês e quanto dá para economizar.</p>
+  </header>
+
+  <section class="card" aria-labelledby="t-energia">
+    <span class="tag energy">Energia</span>
+    <h2 id="t-energia">Aparelhos da casa</h2>
+    <div class="row head"><span>Aparelho (potência)</span><span>Qtd.</span><span>Horas/dia</span></div>
+    <div id="aparelhos"></div>
+    <div class="grid2">
+      <label class="field" for="tarifaLuz"><span>Tarifa da luz (R$ por kWh)</span><input id="tarifaLuz" type="number" step="0.01" min="0" value="0.85"></label>
+      <label class="field" for="dias"><span>Dias usados no mês</span><input id="dias" type="number" step="1" min="1" max="31" value="30"></label>
+    </div>
+    <p class="note">Potências médias de referência. A tarifa é uma estimativa com impostos; o valor exato está na sua conta de luz.</p>
+  </section>
+
+  <section class="card" aria-labelledby="t-agua">
+    <span class="tag water">Água</span>
+    <h2 id="t-agua">Hábitos com água</h2>
+    <div class="grid2">
+      <label class="field" for="pessoas"><span>Pessoas na casa</span><input id="pessoas" type="number" min="1" step="1" value="3"></label>
+      <label class="field" for="banho"><span>Minutos de banho por pessoa/dia</span><input id="banho" type="number" min="0" step="1" value="10"></label>
+      <label class="field" for="torneira"><span>Minutos de torneira aberta por pessoa/dia (dentes, mãos)</span><input id="torneira" type="number" min="0" step="1" value="5"></label>
+      <label class="field" for="descarga"><span>Descargas por pessoa/dia</span><input id="descarga" type="number" min="0" step="1" value="4"></label>
+      <label class="field" for="louca"><span>Minutos lavando louça por dia</span><input id="louca" type="number" min="0" step="1" value="15"></label>
+      <label class="field" for="maquina"><span>Lavagens de roupa por semana</span><input id="maquina" type="number" min="0" step="1" value="3"></label>
+      <label class="field" for="tarifaAgua"><span>Tarifa da água + esgoto (R$ por m³)</span><input id="tarifaAgua" type="number" step="0.1" min="0" value="9"></label>
+    </div>
+    <p class="note">Vazões médias usadas: chuveiro e torneira 8 L/min, descarga 8 L, máquina de lavar 100 L por ciclo. O chuveiro elétrico entra no cálculo de energia.</p>
+  </section>
+
+  <section class="card results" aria-labelledby="t-res" aria-live="polite">
+    <h2 id="t-res">Seu consumo estimado por mês</h2>
+    <div class="big">
+      <div class="stat energy"><div class="k">Energia</div><div class="v" id="kwh">0 kWh</div><div class="s" id="rsLuz">R$ 0</div></div>
+      <div class="stat water"><div class="k">Água</div><div class="v" id="m3">0 m³</div><div class="s" id="rsAgua">R$ 0</div></div>
+    </div>
+    <p class="note" id="comparacao"></p>
+    <div>
+      <strong>O que mais pesa na conta de luz</strong>
+      <ol class="top" id="top"></ol>
+    </div>
+    <div class="save">
+      <strong>Quanto dá para economizar</strong>
+      <ul id="dicas"></ul>
+      <div class="total" id="totalEco"></div>
+    </div>
+    <a class="cta" href="https://forms.gle/59pr7JdKp9q6kyrA8" target="_blank" rel="noopener">Responder o questionário do projeto</a>
+  </section>
+
+  <footer>Projeto de extensão · Itinerário Extensionista: Economia Sustentável · UNIPÊ. Os resultados são estimativas para conscientização e não substituem a leitura da sua conta.</footer>
+</div>
+
+<script>
+const APARELHOS = [
+  { id: 'chuveiro', nome: 'Chuveiro elétrico', w: 5500, qtd: 1, h: 0, auto: true },
+  { id: 'ar', nome: 'Ar-condicionado 9.000 BTU', w: 900, qtd: 1, h: 4 },
+  { id: 'geladeira', nome: 'Geladeira (média por dia)', w: 50, qtd: 1, h: 24 },
+  { id: 'ventilador', nome: 'Ventilador', w: 70, qtd: 2, h: 6 },
+  { id: 'tv', nome: 'TV', w: 100, qtd: 1, h: 4 },
+  { id: 'pc', nome: 'Computador de mesa', w: 200, qtd: 0, h: 4 },
+  { id: 'notebook', nome: 'Notebook', w: 65, qtd: 1, h: 5 },
+  { id: 'lampada', nome: 'Lâmpada LED', w: 9, qtd: 6, h: 5 },
+  { id: 'microondas', nome: 'Micro-ondas', w: 1200, qtd: 1, h: 0.2 },
+  { id: 'ferro', nome: 'Ferro de passar', w: 1000, qtd: 1, h: 0.2 },
+  { id: 'lavar', nome: 'Máquina de lavar', w: 500, qtd: 1, h: 0.5 },
+  { id: 'celular', nome: 'Carregador de celular', w: 5, qtd: 3, h: 3 }
+];
+const VAZAO = 8, DESCARGA = 8, MAQUINA = 100;
+const $ = id => document.getElementById(id);
+const num = id => { const v = parseFloat($(id).value); return isFinite(v) && v >= 0 ? v : 0; };
+const fmt = (n, d = 0) => n.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const brl = n => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+function montar() {
+  const box = $('aparelhos');
+  APARELHOS.forEach(a => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    const lab = document.createElement('label');
+    lab.htmlFor = 'q-' + a.id;
+    lab.textContent = a.nome;
+    const w = document.createElement('span'); w.className = 'w';
+    w.textContent = a.auto ? fmt(a.w) + ' W · horas vêm do banho' : fmt(a.w) + ' W';
+    lab.appendChild(w);
+    const q = document.createElement('input'); q.type = 'number'; q.min = '0'; q.step = '1'; q.id = 'q-' + a.id; q.value = a.qtd;
+    q.setAttribute('aria-label', 'Quantidade de ' + a.nome);
+    const h = document.createElement('input'); h.type = 'number'; h.min = '0'; h.max = '24'; h.step = '0.5'; h.id = 'h-' + a.id; h.value = a.h;
+    h.setAttribute('aria-label', 'Horas por dia de ' + a.nome);
+    if (a.auto) { h.disabled = true; }
+    row.append(lab, q, h);
+    box.appendChild(row);
+  });
+}
+
+function calcular() {
+  const dias = Math.min(num('dias'), 31) || 30;
+  const pessoas = Math.max(num('pessoas'), 1);
+  const banhoMin = num('banho');
+  const tarifaLuz = num('tarifaLuz');
+  const tarifaAgua = num('tarifaAgua');
+
+  const horasChuveiro = banhoMin * pessoas / 60;
+  $('h-chuveiro').value = fmt(horasChuveiro, 2).replace(',', '.');
+
+  const itens = APARELHOS.map(a => {
+    const qtd = num('q-' + a.id);
+    const h = a.auto ? horasChuveiro : Math.min(num('h-' + a.id), 24);
+    const kwh = a.w * qtd * h * dias / 1000;
+    return { nome: a.nome, kwh };
+  });
+  const kwh = itens.reduce((s, i) => s + i.kwh, 0);
+  const rsLuz = kwh * tarifaLuz;
+
+  const litrosDia = pessoas * (banhoMin * VAZAO + num('torneira') * VAZAO + num('descarga') * DESCARGA)
+    + num('louca') * VAZAO + num('maquina') * MAQUINA / 7;
+  const m3 = litrosDia * 30 / 1000;
+  const rsAgua = m3 * tarifaAgua;
+
+  $('kwh').textContent = fmt(kwh) + ' kWh';
+  $('rsLuz').textContent = brl(rsLuz) + ' por mês';
+  $('m3').textContent = fmt(m3, 1) + ' m³';
+  $('rsAgua').textContent = brl(rsAgua) + ' por mês · ' + fmt(litrosDia / pessoas) + ' L por pessoa/dia';
+  $('comparacao').textContent = 'Referência: a ONU considera 110 litros por pessoa por dia suficientes para as necessidades básicas. Sua casa usa cerca de '
+    + fmt(litrosDia / pessoas) + ' L por pessoa/dia.';
+
+  const top = $('top'); top.textContent = '';
+  itens.filter(i => i.kwh > 0).sort((a, b) => b.kwh - a.kwh).slice(0, 3).forEach(i => {
+    const li = document.createElement('li');
+    const pct = kwh > 0 ? Math.round(i.kwh / kwh * 100) : 0;
+    li.textContent = i.nome + ': ' + fmt(i.kwh) + ' kWh (' + pct + '% · ' + brl(i.kwh * tarifaLuz) + ')';
+    top.appendChild(li);
+  });
+
+  const dicas = [];
+  let eco = 0;
+  const cortar = Math.min(5, banhoMin);
+  if (cortar > 0) {
+    const ekwh = 5500 * (cortar * pessoas / 60) * dias / 1000;
+    const em3 = cortar * pessoas * VAZAO * 30 / 1000;
+    const r = ekwh * tarifaLuz + em3 * tarifaAgua; eco += r;
+    dicas.push('Banho ' + cortar + ' min mais curto para cada pessoa: ' + brl(r) + ' por mês (' + fmt(ekwh) + ' kWh e ' + fmt(em3 * 1000) + ' L).');
+  }
+  const arQ = num('q-ar'), arH = num('h-ar');
+  if (arQ > 0 && arH >= 1) {
+    const ekwh = 900 * arQ * 1 * dias / 1000; const r = ekwh * tarifaLuz; eco += r;
+    dicas.push('Ar-condicionado 1 hora a menos por dia: ' + brl(r) + ' por mês.');
+  }
+  const torn = num('torneira');
+  if (torn > 0) {
+    const em3 = pessoas * torn * 0.75 * VAZAO * 30 / 1000; const r = em3 * tarifaAgua; eco += r;
+    dicas.push('Fechar a torneira enquanto escova os dentes e ensaboa as mãos: ' + brl(r) + ' por mês (' + fmt(em3 * 1000) + ' L).');
+  }
+  const loucaMin = num('louca');
+  if (loucaMin > 0) {
+    const em3 = loucaMin * 0.5 * VAZAO * 30 / 1000; const r = em3 * tarifaAgua; eco += r;
+    dicas.push('Ensaboar toda a louça com a torneira fechada: ' + brl(r) + ' por mês.');
+  }
+  const ul = $('dicas'); ul.textContent = '';
+  dicas.forEach(t => { const li = document.createElement('li'); li.textContent = t; ul.appendChild(li); });
+  $('totalEco').textContent = dicas.length ? 'Total: ' + brl(eco) + ' por mês, ou ' + brl(eco * 12) + ' por ano' : 'Preencha os campos para ver a economia.';
+}
+
+montar();
+document.addEventListener('input', calcular);
+calcular();
+</script>
+
+</body>
+</html>
